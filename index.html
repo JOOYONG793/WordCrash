@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WORD CRASH</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: #06060f;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      min-height: 100dvh;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 420px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(ellipse at center, #0d0d2b 0%, #06060f 100%);
+      position: relative;
+      overflow: hidden;
+      transition: background 0.5s;
+    }
+
+    /* ── Animations ── */
+    @keyframes shake {
+      0%,100%{transform:translateX(0)}
+      20%{transform:translateX(-6px)}
+      40%{transform:translateX(6px)}
+      60%{transform:translateX(-4px)}
+      80%{transform:translateX(4px)}
+    }
+    @keyframes floatUp {
+      0%  { opacity:1; transform:translateY(0) scale(1); }
+      100%{ opacity:0; transform:translateY(-50px) scale(1.3); }
+    }
+    @keyframes popIn {
+      0%  { transform:scale(0.5); opacity:0; }
+      70% { transform:scale(1.15); }
+      100%{ transform:scale(1); opacity:1; }
+    }
+    @keyframes feverPulse {
+      0%,100%{ box-shadow:0 0 20px #ff00cc, 0 0 40px #ff00cc; }
+      50%    { box-shadow:0 0 30px #ff6600, 0 0 60px #ff6600; }
+    }
+    @keyframes wordIn {
+      from{ opacity:0; transform:scale(0.7); }
+      to  { opacity:1; transform:scale(1); }
+    }
+    @keyframes particleFly {
+      0%  { opacity:1; }
+      100%{ opacity:0; }
+    }
+    @keyframes scanMove {
+      from{ background-position: 0 0; }
+      to  { background-position: 0 100px; }
+    }
+
+    /* ── Screens ── */
+    .screen { display:none; flex-direction:column; flex:1; }
+    .screen.active { display:flex; }
+
+    /* ════════════════════════════════
+       TITLE SCREEN
+    ════════════════════════════════ */
+    #screen-title {
+      align-items:center;
+      justify-content:center;
+      gap:24px;
+      padding:24px;
+    }
+
+    .title-logo {
+      text-align:center;
+    }
+    .title-logo h1 {
+      font-size:52px;
+      font-weight:900;
+      letter-spacing:3px;
+      color:#fff;
+      line-height:1.1;
+      text-shadow: 0 0 20px #39ff14, 0 0 40px #39ff14, 0 0 80px #39ff14;
+    }
+    .title-logo p {
+      color:#888;
+      font-size:13px;
+      margin-top:6px;
+      letter-spacing:2px;
+    }
+
+    .howto-box {
+      background: rgba(255,255,255,0.04);
+      border-radius:16px;
+      padding:16px 24px;
+      width:100%;
+      max-width:300px;
+      border:1px solid rgba(255,255,255,0.08);
+    }
+    .howto-box .howto-title {
+      color:#aaa;
+      font-size:12px;
+      margin-bottom:8px;
+      letter-spacing:1px;
+    }
+    .howto-box p {
+      color:#ccc;
+      font-size:12px;
+      padding:3px 0;
+    }
+
+    #best-score-display {
+      color:#ffd700;
+      font-size:13px;
+      display:none;
+    }
+
+    .btn-play {
+      background: linear-gradient(135deg, #39ff14, #00bcd4);
+      border:none;
+      border-radius:14px;
+      padding:16px 64px;
+      font-size:20px;
+      font-weight:800;
+      color:#000;
+      cursor:pointer;
+      box-shadow: 0 0 24px #39ff1480;
+      letter-spacing:2px;
+    }
+    .btn-play:active { transform:scale(0.96); }
+
+    /* ════════════════════════════════
+       GAME SCREEN
+    ════════════════════════════════ */
+    #screen-game { overflow:hidden; }
+
+    /* Status bar */
+    #status-bar {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:8px 14px;
+      flex-shrink:0;
+      border-bottom:1px solid #39ff1422;
+      background:rgba(57,255,20,0.04);
+      transition: border-color 0.5s, background 0.5s;
+    }
+    #status-bar.fever {
+      border-bottom-color:#ff00cc44;
+      background:rgba(255,0,204,0.08);
+    }
+    #hearts-display { display:flex; gap:3px; }
+    .heart { font-size:16px; transition:opacity 0.2s; }
+    .heart.empty { opacity:0.15; }
+    #score-wrap { text-align:center; }
+    #score-display {
+      font-size:22px;
+      font-weight:800;
+      color:#39ff14;
+      text-shadow: 0 0 8px #39ff14;
+      line-height:1;
+      transition: color 0.5s, text-shadow 0.5s;
+    }
+    #score-display.fever { color:#ff88ff; text-shadow:0 0 12px #ff00cc; }
+    #score-label { font-size:9px; color:#666; letter-spacing:1px; }
+    #right-info { text-align:right; }
+    #level-display { font-size:11px; color:#888; }
+    #combo-display { font-size:11px; color:#ffd700; font-weight:700; display:none; }
+
+    /* Fever bar */
+    #fever-bar {
+      display:none;
+      background:rgba(255,0,204,0.15);
+      border-bottom:1px solid #ff00cc44;
+      padding:4px 14px;
+      align-items:center;
+      gap:8px;
+      flex-shrink:0;
+      animation:feverPulse 0.8s infinite;
+    }
+    #fever-bar.visible { display:flex; }
+    #fever-progress-track {
+      flex:1; height:4px; background:rgba(255,255,255,0.1); border-radius:2px;
+    }
+    #fever-progress-fill {
+      height:100%; border-radius:2px;
+      background:linear-gradient(90deg,#ff00cc,#ff6600);
+      width:100%;
+      transition:width 0.9s linear;
+    }
+    #fever-label { font-size:11px; color:#ff88ff; font-weight:700; }
+
+    /* Slow bar */
+    #slow-bar {
+      display:none;
+      background:rgba(179,136,255,0.15);
+      padding:3px 14px;
+      font-size:11px;
+      color:#b388ff;
+      text-align:center;
+      flex-shrink:0;
+    }
+    #slow-bar.visible { display:block; }
+
+    /* Game area */
+    #game-area {
+      flex:1;
+      position:relative;
+      overflow:hidden;
+    }
+    #grid-overlay {
+      position:absolute; inset:0;
+      background-image: linear-gradient(rgba(57,255,20,0.03) 1px, transparent 1px);
+      background-size:100% 40px;
+      pointer-events:none;
+      animation:scanMove 4s linear infinite;
+    }
+    #danger-line {
+      position:absolute; bottom:0; left:0; right:0; height:2px;
+      background:rgba(255,60,60,0.4);
+      pointer-events:none;
+    }
+    #game-area.fever-bg {
+      background:linear-gradient(180deg,rgba(100,0,100,0.1) 0%,transparent 100%);
+    }
+
+    /* Word blocks */
+    .word-block {
+      position:absolute;
+      animation:wordIn 0.2s ease-out;
+      transition:transform 0.1s;
+    }
+    .word-block.flash { transform:scale(1.3) !important; transition:none !important; }
+    .word-inner {
+      background:rgba(0,0,0,0.7);
+      border:1.5px solid #39ff14;
+      border-radius:8px;
+      padding:4px 10px;
+      box-shadow:0 0 8px #39ff1466;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      min-width:40px;
+      white-space:nowrap;
+    }
+    .word-inner.match {
+      background:rgba(255,255,255,0.12);
+      border-color:#ffffff;
+    }
+    .word-special-label {
+      font-size:8px;
+      letter-spacing:1px;
+      margin-bottom:1px;
+      opacity:0.8;
+    }
+    .word-letters { display:flex; gap:1px; }
+    .word-letter {
+      font-size:15px;
+      font-weight:700;
+      color:#ffffff;
+      letter-spacing:0.5px;
+    }
+    .word-letter.typed { }
+
+    /* Particle */
+    .particle {
+      position:absolute;
+      width:5px; height:5px;
+      border-radius:50%;
+      animation:particleFly 0.6s ease-out forwards;
+      pointer-events:none;
+    }
+
+    /* Float text */
+    .float-text {
+      position:absolute;
+      font-weight:800;
+      font-size:14px;
+      animation:floatUp 0.9s ease-out forwards;
+      pointer-events:none;
+      white-space:nowrap;
+    }
+
+    /* Input preview bar */
+    #input-bar {
+      background:rgba(57,255,20,0.06);
+      border-top:1px solid #39ff1433;
+      border-bottom:1px solid #39ff1433;
+      padding:8px 14px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      flex-shrink:0;
+      transition:background 0.5s, border-color 0.5s;
+    }
+    #input-bar.fever {
+      background:rgba(255,0,204,0.12);
+      border-top-color:#ff00cc44;
+      border-bottom-color:#ff00cc44;
+    }
+    #input-display {
+      flex:1;
+      background:rgba(0,0,0,0.4);
+      border-radius:8px;
+      padding:6px 12px;
+      min-height:34px;
+      border:1px solid #333;
+      display:flex;
+      align-items:center;
+      transition:border-color 0.15s, box-shadow 0.15s;
+    }
+    #input-display.match  { border-color:#39ff14; box-shadow:0 0 8px #39ff1466; }
+    #input-display.no-match { border-color:#ff5555; }
+    #input-text {
+      color:#444;
+      font-size:16px;
+      font-weight:700;
+      letter-spacing:2px;
+      font-family:monospace;
+    }
+    #input-text.has-input.match   { color:#39ff14; }
+    #input-text.has-input.no-match{ color:#ff7777; }
+    #input-cursor {
+      color:#39ff14;
+      display:none;
+    }
+    #input-cursor.visible { display:inline; }
+    .btn-clr {
+      background:rgba(255,80,80,0.15);
+      border:1px solid #ff5555;
+      border-radius:8px;
+      color:#ff7777;
+      padding:6px 10px;
+      font-size:11px;
+      cursor:pointer;
+      font-weight:700;
+    }
+    .btn-clr:active { transform:scale(0.94); }
+
+    /* Keyboard */
+    #keyboard {
+      background:rgba(0,0,0,0.6);
+      padding:8px 4px 12px;
+      flex-shrink:0;
+    }
+    .kb-row {
+      display:flex;
+      justify-content:center;
+      gap:4px;
+      margin-bottom:4px;
+    }
+    .kb-key {
+      width:32px; height:38px;
+      border-radius:7px;
+      background:linear-gradient(180deg,#1e2a1e,#0d150d);
+      border:1px solid #39ff1433;
+      color:#39ff14;
+      font-size:14px;
+      font-weight:700;
+      cursor:pointer;
+      text-shadow:0 0 6px #39ff14;
+      box-shadow:0 2px 0 #39ff1422;
+      transition:transform 0.05s;
+      font-family:monospace;
+      flex-shrink:0;
+      user-select:none;
+    }
+    .kb-key.fever {
+      background:linear-gradient(180deg,#3a0060,#1a0030);
+      border-color:#ff00cc44;
+      color:#ff88ff;
+      text-shadow:0 0 6px #ff00cc;
+      box-shadow:0 2px 0 #ff00cc22;
+    }
+    .kb-key:active { transform:scale(0.92); }
+    #kb-bottom { display:flex; justify-content:center; gap:4px; }
+    #btn-space {
+      width:80px; height:38px;
+      border-radius:7px;
+      background:linear-gradient(180deg,#1e2a1e,#0d150d);
+      border:1px solid #39ff1433;
+      color:#39ff14;
+      font-size:11px;
+      cursor:pointer;
+      font-weight:700;
+      user-select:none;
+    }
+    #btn-space:active { transform:scale(0.94); }
+    #btn-del {
+      width:56px; height:38px;
+      border-radius:7px;
+      background:linear-gradient(180deg,#2a1010,#150808);
+      border:1px solid #ff444433;
+      color:#ff7777;
+      font-size:18px;
+      cursor:pointer;
+      font-weight:700;
+      user-select:none;
+    }
+    #btn-del:active { transform:scale(0.94); }
+
+    /* ════════════════════════════════
+       GAME OVER SCREEN
+    ════════════════════════════════ */
+    #screen-over {
+      align-items:center;
+      justify-content:center;
+      gap:20px;
+      padding:24px;
+    }
+    #over-title {
+      font-size:32px;
+      font-weight:900;
+      color:#ff5555;
+      text-shadow:0 0 20px #ff0000;
+      animation:popIn 0.4s ease-out;
+    }
+    #result-box {
+      background:rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.1);
+      border-radius:20px;
+      padding:20px 32px;
+      width:100%;
+      max-width:280px;
+      animation:popIn 0.5s ease-out;
+    }
+    .result-row {
+      display:flex;
+      justify-content:space-between;
+      padding:8px 0;
+      border-bottom:1px solid rgba(255,255,255,0.05);
+    }
+    .result-label { color:#666; font-size:12px; letter-spacing:1px; }
+    .result-val   { font-weight:800; font-size:16px; }
+    #new-best {
+      color:#ffd700;
+      font-size:14px;
+      font-weight:700;
+      text-shadow:0 0 10px #ffd700;
+      animation:popIn 0.6s ease-out;
+      display:none;
+    }
+    #over-buttons { display:flex; gap:12px; }
+    .btn-retry {
+      background:linear-gradient(135deg,#39ff14,#00bcd4);
+      border:none;
+      border-radius:12px;
+      padding:14px 36px;
+      font-size:16px;
+      font-weight:800;
+      color:#000;
+      cursor:pointer;
+      box-shadow:0 0 20px #39ff1480;
+      letter-spacing:1px;
+    }
+    .btn-retry:active { transform:scale(0.96); }
+    .btn-title {
+      background:transparent;
+      border:1px solid #555;
+      border-radius:12px;
+      padding:14px 24px;
+      font-size:14px;
+      font-weight:700;
+      color:#888;
+      cursor:pointer;
+    }
+    .btn-title:active { transform:scale(0.96); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══ TITLE SCREEN ══ -->
+  <div id="screen-title" class="screen active">
+    <div class="title-logo">
+      <h1>WORD<br>CRASH</h1>
+      <p>단어를 부숴라, 손끝으로</p>
+    </div>
+    <div class="howto-box">
+      <div class="howto-title">HOW TO PLAY</div>
+      <p>⌨️ 떨어지는 단어를 입력하세요</p>
+      <p>💣 폭탄 단어는 2하트 감소</p>
+      <p>⭐ 골든 단어는 점수 3배</p>
+      <p>🛡 방어 단어는 하트 회복</p>
+      <p>❄️ 슬로우 단어는 속도 감소</p>
+      <p>🔥 10콤보 → FEVER MODE!</p>
+    </div>
+    <div id="best-score-display">🏆 최고 기록: <span id="best-val">0</span></div>
+    <button class="btn-play" onclick="startGame()">PLAY</button>
+  </div>
+
+  <!-- ══ GAME SCREEN ══ -->
+  <div id="screen-game" class="screen">
+    <!-- Status bar -->
+    <div id="status-bar">
+      <div id="hearts-display"></div>
+      <div id="score-wrap">
+        <div id="score-display">0</div>
+        <div id="score-label">SCORE</div>
+      </div>
+      <div id="right-info">
+        <div id="level-display">LV.1</div>
+        <div id="combo-display"></div>
+      </div>
+    </div>
+
+    <!-- Fever bar -->
+    <div id="fever-bar">
+      <span style="font-size:16px">🔥</span>
+      <div id="fever-progress-track">
+        <div id="fever-progress-fill"></div>
+      </div>
+      <span id="fever-label">FEVER x3  10s</span>
+    </div>
+
+    <!-- Slow bar -->
+    <div id="slow-bar">❄️ SLOW MOTION ACTIVE</div>
+
+    <!-- Game area -->
+    <div id="game-area">
+      <div id="grid-overlay"></div>
+      <div id="danger-line"></div>
+    </div>
+
+    <!-- Input preview bar -->
+    <div id="input-bar">
+      <div id="input-display">
+        <span id="input-text">입력하세요...</span><span id="input-cursor">▌</span>
+      </div>
+      <button class="btn-clr" onclick="clearInput()">CLR</button>
+    </div>
+
+    <!-- Keyboard -->
+    <div id="keyboard">
+      <div class="kb-row" id="kb-row-0"></div>
+      <div class="kb-row" id="kb-row-1"></div>
+      <div class="kb-row" id="kb-row-2"></div>
+      <div id="kb-bottom">
+        <button id="btn-space" onclick="addChar(' ')">SPACE</button>
+        <button id="btn-del" onclick="deleteChar()">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ GAME OVER SCREEN ══ -->
+  <div id="screen-over" class="screen">
+    <div id="over-title">GAME OVER</div>
+    <div id="result-box">
+      <div class="result-row">
+        <span class="result-label">SCORE</span>
+        <span class="result-val" id="res-score" style="color:#39ff14">0</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">BEST</span>
+        <span class="result-val" id="res-best" style="color:#ffd700">0</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">WORDS</span>
+        <span class="result-val" id="res-words" style="color:#00e5ff">0</span>
+      </div>
+      <div class="result-row" style="border-bottom:none">
+        <span class="result-label">MAX LEVEL</span>
+        <span class="result-val" id="res-level" style="color:#b388ff">1</span>
+      </div>
+    </div>
+    <div id="new-best">🏆 NEW BEST SCORE!</div>
+    <div id="over-buttons">
+      <button class="btn-retry" onclick="startGame()">RETRY</button>
+      <button class="btn-title" onclick="showTitle()">TITLE</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  WORD CRASH — Pure vanilla JS
+// ══════════════════════════════════════════════
+
+const WORD_POOLS = {
+  easy:   ["cat","dog","sun","run","hit","map","cup","fly","car","sky","eat","red","big","box","bus","web","key","sea","air","ice"],
+  medium: ["apple","brave","cloud","dance","eagle","flame","grace","happy","india","jumpy","knife","lemon","music","night","ocean","piano","queen","river","stone","tiger"],
+  hard:   ["banana","castle","desert","empire","forest","garage","hunter","island","jungle","kernel","luxury","market","nature","oyster","planet","rabbit","silver","tunnel","unique","vector"],
+  expert: ["alchemy","birthday","complete","darkness","elephant","friction","grateful","jealousy","kindness","laughter","mountain","negative","patience","question","resonant","struggle","universe","vacation","wherever","youthful"],
+};
+
+const SPECIAL_TYPES = ["normal","normal","normal","normal","bomb","golden","shield","slow"];
+const COLORS = {
+  normal: { border:"#39ff14", glow:"#39ff14", text:"#ffffff" },
+  bomb:   { border:"#ff3a3a", glow:"#ff3a3a", text:"#ffaaaa" },
+  golden: { border:"#ffd700", glow:"#ffd700", text:"#fff8b0" },
+  shield: { border:"#00e5ff", glow:"#00e5ff", text:"#b0f8ff" },
+  slow:   { border:"#b388ff", glow:"#b388ff", text:"#e8d5ff" },
+};
+const LABELS = { bomb:"💣 BOMB", golden:"⭐ GOLD", shield:"🛡 HEAL", slow:"❄️ SLOW" };
+const KB_ROWS = [
+  ["q","w","e","r","t","y","u","i","o","p"],
+  ["a","s","d","f","g","h","j","k","l"],
+  ["z","x","c","v","b","n","m"],
+];
+
+// ── State ──────────────────────────────────────
+let words      = [];
+let inputStr   = "";
+let score      = 0;
+let hearts     = 3;
+let combo      = 0;
+let fever      = false;
+let feverTimer = 0;
+let level      = 1;
+let slowActive = false;
+let totalWords = 0;
+let bestScore  = parseInt(localStorage.getItem("wc_best") || "0");
+let _uid       = 0;
+const uid = () => ++_uid;
+
+let tickInterval  = null;
+let spawnInterval = null;
+let feverInterval = null;
+let slowTimeout   = null;
+let gameRunning   = false;
+let feverTimerInterval = null;
+
+// ── DOM refs ───────────────────────────────────
+const app            = document.getElementById("app");
+const gameArea       = document.getElementById("game-area");
+const statusBar      = document.getElementById("status-bar");
+const heartsEl       = document.getElementById("hearts-display");
+const scoreEl        = document.getElementById("score-display");
+const levelEl        = document.getElementById("level-display");
+const comboEl        = document.getElementById("combo-display");
+const feverBar       = document.getElementById("fever-bar");
+const feverFill      = document.getElementById("fever-progress-fill");
+const feverLabelEl   = document.getElementById("fever-label");
+const slowBar        = document.getElementById("slow-bar");
+const inputBar       = document.getElementById("input-bar");
+const inputDisplay   = document.getElementById("input-display");
+const inputTextEl    = document.getElementById("input-text");
+const inputCursor    = document.getElementById("input-cursor");
+
+// ── Screen management ──────────────────────────
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("screen-" + id).classList.add("active");
+}
+function showTitle() {
+  stopGame();
+  const bd = document.getElementById("best-score-display");
+  const bv = document.getElementById("best-val");
+  if (bestScore > 0) {
+    bv.textContent = bestScore.toLocaleString();
+    bd.style.display = "block";
+  }
+  showScreen("title");
+}
+
+// ── Build keyboard ─────────────────────────────
+function buildKeyboard() {
+  KB_ROWS.forEach((row, ri) => {
+    const rowEl = document.getElementById(`kb-row-${ri}`);
+    rowEl.innerHTML = "";
+    row.forEach(k => {
+      const btn = document.createElement("button");
+      btn.className = "kb-key";
+      btn.textContent = k;
+      btn.dataset.key = k;
+      btn.addEventListener("click", () => addChar(k));
+      rowEl.appendChild(btn);
+    });
+  });
+}
+buildKeyboard();
+
+// ── Helpers ────────────────────────────────────
+function pickWord() {
+  const pool = level <= 3 ? WORD_POOLS.easy
+    : level <= 7  ? WORD_POOLS.medium
+    : level <= 12 ? WORD_POOLS.hard
+    : WORD_POOLS.expert;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function pickSpecial() {
+  return SPECIAL_TYPES[Math.floor(Math.random() * SPECIAL_TYPES.length)];
+}
+
+// ── Render hearts ──────────────────────────────
+function renderHearts() {
+  heartsEl.innerHTML = "";
+  for (let i = 0; i < 5; i++) {
+    const s = document.createElement("span");
+    s.className = "heart" + (i < hearts ? "" : " empty");
+    s.textContent = "❤️";
+    heartsEl.appendChild(s);
+  }
+}
+
+// ── Fever visuals ──────────────────────────────
+function applyFeverVisuals(on) {
+  statusBar.classList.toggle("fever", on);
+  scoreEl.classList.toggle("fever", on);
+  inputBar.classList.toggle("fever", on);
+  feverBar.classList.toggle("visible", on);
+  gameArea.classList.toggle("fever-bg", on);
+  app.style.background = on
+    ? "radial-gradient(ellipse at center, #2d0050 0%, #0a0018 100%)"
+    : "radial-gradient(ellipse at center, #0d0d2b 0%, #06060f 100%)";
+  // Keyboard keys
+  document.querySelectorAll(".kb-key").forEach(k => k.classList.toggle("fever", on));
+}
+
+// ── Input display ──────────────────────────────
+function updateInputDisplay() {
+  const hasInput = inputStr.length > 0;
+  inputTextEl.textContent = hasInput ? inputStr : "입력하세요...";
+  inputCursor.classList.toggle("visible", hasInput);
+
+  if (!hasInput) {
+    inputTextEl.className = "";
+    inputDisplay.className = "";
+    return;
+  }
+  const isMatch = words.some(w => w.text.startsWith(inputStr));
+  const isExact = words.some(w => w.text === inputStr);
+  inputTextEl.className = "has-input " + (isMatch ? "match" : "no-match");
+  inputDisplay.className = isMatch ? "match" : "no-match";
+}
+
+// ── Word DOM ───────────────────────────────────
+function createWordEl(word) {
+  const col = COLORS[word.special];
+  const div = document.createElement("div");
+  div.className = "word-block";
+  div.id = "word-" + word.id;
+  div.style.left = word.x + "px";
+  div.style.top  = word.y + "px";
+
+  const inner = document.createElement("div");
+  inner.className = "word-inner";
+  inner.style.borderColor = col.border;
+  inner.style.boxShadow   = `0 0 8px ${col.glow}66`;
+
+  if (word.special !== "normal") {
+    const lbl = document.createElement("div");
+    lbl.className = "word-special-label";
+    lbl.style.color = col.text;
+    lbl.textContent = LABELS[word.special];
+    inner.appendChild(lbl);
+  }
+
+  const letters = document.createElement("div");
+  letters.className = "word-letters";
+  word.text.split("").forEach((ch, i) => {
+    const span = document.createElement("span");
+    span.className = "word-letter";
+    span.dataset.idx = i;
+    span.style.color = col.text;
+    span.textContent = ch;
+    letters.appendChild(span);
+  });
+  inner.appendChild(letters);
+  div.appendChild(inner);
+  gameArea.appendChild(div);
+  return div;
+}
+
+function updateWordHighlight() {
+  words.forEach(w => {
+    const el = document.getElementById("word-" + w.id);
+    if (!el) return;
+    const inner = el.querySelector(".word-inner");
+    const col = COLORS[w.special];
+    const isMatch = inputStr.length > 0 && w.text.startsWith(inputStr);
+
+    if (isMatch) {
+      inner.classList.add("match");
+      inner.style.borderColor = "#ffffff";
+      inner.style.boxShadow = `0 0 16px ${col.glow}cc`;
+    } else {
+      inner.classList.remove("match");
+      inner.style.borderColor = col.border;
+      inner.style.boxShadow = `0 0 8px ${col.glow}66`;
+    }
+
+    // Letter coloring
+    const spans = el.querySelectorAll(".word-letter");
+    spans.forEach((s, i) => {
+      if (isMatch && i < inputStr.length) {
+        s.style.color = col.glow;
+        s.style.textShadow = `0 0 8px ${col.glow}`;
+      } else {
+        s.style.color = col.text;
+        s.style.textShadow = "none";
+      }
+    });
+  });
+}
+
+// ── Particles ──────────────────────────────────
+function spawnParticles(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const speed = 2 + Math.random() * 3;
+    const p = document.createElement("div");
+    p.className = "particle";
+    p.style.background  = color;
+    p.style.boxShadow   = `0 0 6px ${color}`;
+    p.style.left = (x + Math.cos(angle) * speed * 20) + "px";
+    p.style.top  = (y + Math.sin(angle) * speed * 20) + "px";
+    gameArea.appendChild(p);
+    setTimeout(() => p.remove(), 620);
+  }
+}
+
+function spawnFloat(x, y, text, color) {
+  const f = document.createElement("div");
+  f.className = "float-text";
+  f.style.left  = x + "px";
+  f.style.top   = y + "px";
+  f.style.color = color;
+  f.style.textShadow = `0 0 8px ${color}`;
+  f.textContent = text;
+  gameArea.appendChild(f);
+  setTimeout(() => f.remove(), 920);
+}
+
+// ── Spawn word ─────────────────────────────────
+function spawnWord() {
+  if (!gameRunning) return;
+  const w = pickWord();
+  const special = pickSpecial();
+  const gameW = gameArea.clientWidth || 360;
+  const word = {
+    id: uid(),
+    text: w,
+    special,
+    x: 10 + Math.random() * Math.max(10, gameW - w.length * 14 - 20),
+    y: -40,
+    speed: (0.3 + level * 0.05) * (slowActive ? 0.4 : 1),
+  };
+  words.push(word);
+  createWordEl(word);
+}
+
+// ── Game tick ──────────────────────────────────
+function gameTick() {
+  if (!gameRunning) return;
+  const gameH = gameArea.clientHeight || 340;
+  const toRemove = [];
+
+  words.forEach(w => {
+    const spd = w.speed * (slowActive ? 0.4 : 1);
+    w.y += spd;
+    const el = document.getElementById("word-" + w.id);
+    if (el) el.style.top = w.y + "px";
+
+    if (w.y >= gameH - 30) {
+      toRemove.push(w.id);
+      const dmg = w.special === "bomb" ? 2 : 1;
+      hearts = Math.max(0, hearts - dmg);
+      renderHearts();
+      combo = 0;
+      comboEl.style.display = "none";
+      // Shake
+      app.style.animation = "shake 0.4s";
+      setTimeout(() => app.style.animation = "", 400);
+    }
+  });
+
+  toRemove.forEach(id => {
+    const idx = words.findIndex(w => w.id === id);
+    if (idx !== -1) words.splice(idx, 1);
+    const el = document.getElementById("word-" + id);
+    if (el) el.remove();
+  });
+
+  if (hearts <= 0) {
+    gameOver();
+    return;
+  }
+
+  // Level up
+  const newLevel = Math.floor(score / 500) + 1;
+  if (newLevel !== level) {
+    level = newLevel;
+    levelEl.textContent = "LV." + level;
+  }
+}
+
+// ── Input handling ─────────────────────────────
+function addChar(ch) {
+  if (!gameRunning) return;
+  inputStr += ch;
+  updateInputDisplay();
+  updateWordHighlight();
+  checkMatch();
+}
+
+function deleteChar() {
+  if (!gameRunning) return;
+  inputStr = inputStr.slice(0, -1);
+  updateInputDisplay();
+  updateWordHighlight();
+}
+
+function clearInput() {
+  inputStr = "";
+  updateInputDisplay();
+  updateWordHighlight();
+}
+
+function checkMatch() {
+  const match = words.find(w => w.text === inputStr);
+  if (!match) return;
+
+  // Hit!
+  combo++;
+  if (combo >= 2) {
+    comboEl.textContent = combo + " COMBO";
+    comboEl.style.display = "block";
+  }
+
+  // Fever trigger
+  if (combo >= 10 && !fever) {
+    activateFever();
+  }
+
+  const mult = fever ? 3 : combo >= 5 ? 2 : combo >= 3 ? 1.5 : 1;
+  const base = match.text.length * 10;
+  const pts  = Math.round(base * mult);
+  score += pts;
+  scoreEl.textContent = score.toLocaleString();
+  totalWords++;
+
+  // Level check
+  const newLevel = Math.floor(score / 500) + 1;
+  if (newLevel !== level) {
+    level = newLevel;
+    levelEl.textContent = "LV." + level;
+  }
+
+  const col = COLORS[match.special];
+  spawnParticles(match.x + 40, match.y + 15, col.glow);
+  spawnFloat(match.x + 20, match.y, "+" + pts + (mult > 1 ? " x" + mult : ""), col.glow);
+
+  // Flash
+  const el = document.getElementById("word-" + match.id);
+  if (el) {
+    el.classList.add("flash");
+    setTimeout(() => el && el.classList.remove("flash"), 150);
+  }
+
+  // Special effects
+  if (match.special === "shield") {
+    hearts = Math.min(5, hearts + 1);
+    renderHearts();
+  }
+  if (match.special === "slow" && !slowActive) {
+    slowActive = true;
+    slowBar.classList.add("visible");
+    clearTimeout(slowTimeout);
+    slowTimeout = setTimeout(() => {
+      slowActive = false;
+      slowBar.classList.remove("visible");
+    }, 3000);
+  }
+
+  // Remove word
+  const idx = words.findIndex(w => w.id === match.id);
+  if (idx !== -1) words.splice(idx, 1);
+  if (el) el.remove();
+
+  inputStr = "";
+  updateInputDisplay();
+  updateWordHighlight();
+}
+
+// ── Fever ──────────────────────────────────────
+function activateFever() {
+  fever = true;
+  feverTimer = 10;
+  applyFeverVisuals(true);
+  feverFill.style.width = "100%";
+  feverLabelEl.textContent = "FEVER x3  10s";
+
+  clearInterval(feverTimerInterval);
+  feverTimerInterval = setInterval(() => {
+    feverTimer--;
+    feverFill.style.width = (feverTimer / 10 * 100) + "%";
+    feverLabelEl.textContent = "FEVER x3  " + feverTimer + "s";
+    if (feverTimer <= 0) {
+      clearInterval(feverTimerInterval);
+      fever = false;
+      applyFeverVisuals(false);
+    }
+  }, 1000);
+}
+
+// ── Start / Stop ───────────────────────────────
+function startGame() {
+  stopGame();
+  _uid = 0;
+  words = []; inputStr = ""; score = 0; hearts = 3;
+  combo = 0; fever = false; feverTimer = 0; level = 1;
+  slowActive = false; totalWords = 0; gameRunning = true;
+
+  // Clear game area words
+  document.querySelectorAll(".word-block,.particle,.float-text").forEach(e => e.remove());
+
+  scoreEl.textContent = "0";
+  levelEl.textContent = "LV.1";
+  comboEl.style.display = "none";
+  feverBar.classList.remove("visible");
+  slowBar.classList.remove("visible");
+  inputStr = "";
+  updateInputDisplay();
+  renderHearts();
+  applyFeverVisuals(false);
+
+  showScreen("game");
+
+  tickInterval  = setInterval(gameTick, 16);
+  spawnInterval = setInterval(spawnWord, 2200);
+  spawnWord();
+}
+
+function stopGame() {
+  gameRunning = false;
+  clearInterval(tickInterval);
+  clearInterval(spawnInterval);
+  clearInterval(feverTimerInterval);
+  clearTimeout(slowTimeout);
+}
+
+function gameOver() {
+  stopGame();
+  const newBest = Math.max(score, bestScore);
+  const isNewBest = score >= bestScore && score > 0;
+  bestScore = newBest;
+  localStorage.setItem("wc_best", String(bestScore));
+
+  document.getElementById("res-score").textContent = score.toLocaleString();
+  document.getElementById("res-best").textContent  = bestScore.toLocaleString();
+  document.getElementById("res-words").textContent = totalWords;
+  document.getElementById("res-level").textContent = level;
+  document.getElementById("new-best").style.display = isNewBest ? "block" : "none";
+
+  setTimeout(() => showScreen("over"), 300);
+}
+
+// ── Physical keyboard support ──────────────────
+document.addEventListener("keydown", e => {
+  if (!gameRunning) return;
+  if (e.key === "Backspace") { e.preventDefault(); deleteChar(); return; }
+  if (e.key === "Escape")    { clearInput(); return; }
+  if (/^[a-zA-Z ]$/.test(e.key)) addChar(e.key.toLowerCase());
+});
+
+// ── Init ───────────────────────────────────────
+showTitle();
+</script>
+</body>
+</html>
